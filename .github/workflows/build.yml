@@ -1,0 +1,25 @@
+name: build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - run: |
+          unzip -o project.zip
+          echo "${{ secrets.KEY }}" | base64 -d > key.p12
+          gradle assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk app.apk
+          echo "{\"versionCode\": $GITHUB_RUN_NUMBER}" > update.json
+          gh release create "v$GITHUB_RUN_NUMBER" app.apk update.json --title "v$GITHUB_RUN_NUMBER" --notes ""
+        env:
+          GH_TOKEN: ${{ github.token }}
